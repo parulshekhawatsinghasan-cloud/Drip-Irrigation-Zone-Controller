@@ -1,0 +1,139 @@
+#include <iostream>
+#include <string>
+#include <iomanip>
+
+using namespace std;
+
+class Zone {
+protected:
+    string zoneName;
+    const double maxFlowRate; 
+    double durationMinutes;
+    double waterUsed;
+
+public:
+   
+    Zone(string name, double maxFlow, double duration) 
+        : zoneName(name), maxFlowRate(maxFlow), durationMinutes(duration), waterUsed(0.0) {}
+
+    virtual void water() {
+        waterUsed = maxFlowRate * durationMinutes;
+    }
+
+    virtual ~Zone() {}
+
+    string getName() const { return zoneName; }
+    double getMaxFlow() const { return maxFlowRate; }
+    double getWaterUsed() const { return waterUsed; }
+};
+
+class VegetableZone : public Zone {
+private:
+    string schedule;
+
+public:
+    VegetableZone(string name, double maxFlow, double duration, string sched)
+        : Zone(name, maxFlow, duration), schedule(sched) {}
+
+    void water() override {
+        // Vegetables need steady, full drip flow
+        waterUsed = maxFlowRate * durationMinutes;
+        cout << "[Vegetable Zone: " << zoneName << "]" << endl;
+        cout << "  Schedule   : " << schedule << endl;
+        cout << "  Flow Limit : " << maxFlowRate << " L/min (Max)" << endl;
+        cout << "  Duration   : " << durationMinutes << " mins" << endl;
+        cout << "  Water Used : " << waterUsed << " Liters\n" << endl;
+    }
+};
+
+class OrchardZone : public Zone {
+private:
+    string schedule;
+    int treeCount;
+
+public:
+    OrchardZone(string name, double maxFlow, double duration, string sched, int trees)
+        : Zone(name, maxFlow, duration), schedule(sched), treeCount(trees) {}
+
+    void water() override {
+
+        double effectiveFlow = maxFlowRate * 0.85;
+        waterUsed = effectiveFlow * durationMinutes;
+        cout << "[Orchard Zone: " << zoneName << "]" << endl;
+        cout << "  Schedule   : " << schedule << " (" << treeCount << " trees)" << endl;
+        cout << "  Flow Limit : " << maxFlowRate << " L/min (Operating at 85%)" << endl;
+        cout << "  Duration   : " << durationMinutes << " mins" << endl;
+        cout << "  Water Used : " << waterUsed << " Liters\n" << endl;
+    }
+};
+
+class LawnZone : public Zone {
+private:
+    string schedule;
+
+public:
+    LawnZone(string name, double maxFlow, double duration, string sched)
+        : Zone(name, maxFlow, duration), schedule(sched) {}
+
+    void water() override {
+       
+        waterUsed = maxFlowRate * durationMinutes;
+        cout << "[Lawn Zone: " << zoneName << "]" << endl;
+        cout << "  Schedule   : " << schedule << " (Split into 2 cycles)" << endl;
+        cout << "  Flow Limit : " << maxFlowRate << " L/min (Max)" << endl;
+        cout << "  Duration   : " << durationMinutes << " mins total" << endl;
+        cout << "  Water Used : " << waterUsed << " Liters\n" << endl;
+    }
+};
+
+class IrrigationController {
+private:
+    static const int MAX_ZONES = 3;
+    Zone* zones[MAX_ZONES]; // 4. Array of base-class pointers
+    int zoneCount;
+
+public:
+    IrrigationController() : zoneCount(0) {}
+
+    void addZone(Zone* z) {
+        if (zoneCount < MAX_ZONES) {
+            zones[zoneCount++] = z;
+        }
+    }
+
+    void executeDailyPlan() {
+        double totalDailyWater = 0.0;
+
+        cout << "==========================================" << endl;
+        cout << "       DAILY DRIP IRRIGATION PLAN         " << endl;
+        cout << "==========================================\n" << endl;
+
+        for (int i = 0; i < zoneCount; ++i) {
+            zones[i]->water(); // Dynamic dispatch via virtual function
+            totalDailyWater += zones[i]->getWaterUsed();
+        }
+
+        cout << "==========================================" << endl;
+        cout << fixed << setprecision(2);
+        cout << "TOTAL WATER USED TODAY: " << totalDailyWater << " Liters" << endl;
+        cout << "==========================================" << endl;
+    }
+
+    ~IrrigationController() {
+        for (int i = 0; i < zoneCount; ++i) {
+            delete zones[i];
+        }
+    }
+};
+
+int main() {
+    IrrigationController controller;
+
+    controller.addZone(new VegetableZone("Tomatoes & Peppers", 12.5, 30.0, "06:00 AM Daily"));
+    controller.addZone(new OrchardZone("Apple & Citrus", 25.0, 45.0, "05:00 AM Mon/Wed/Fri", 40));
+    controller.addZone(new LawnZone("Front Yard Turf", 18.0, 20.0, "07:00 AM & 06:30 PM"));
+
+    controller.executeDailyPlan();
+
+    return 0;
+}
